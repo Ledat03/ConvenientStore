@@ -91,7 +91,11 @@ export default function Checkout() {
       const res = await addCheckout(order);
       const isCod = order.paymentMethod === "COD";
       const expectedStatus = isCod ? 202 : 201;
-
+      if (res?.status === 404 || res?.status === 409) {
+        navigate("/userprofile", {
+          state: { User: user, ActiveTab: "orders", checkoutResult: true },
+        });
+      }
       if (res?.status !== expectedStatus) {
         throw res ?? new Error("Không nhận được phản hồi khi đặt hàng.");
       }

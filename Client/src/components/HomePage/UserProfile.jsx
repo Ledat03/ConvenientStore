@@ -22,6 +22,7 @@ const UserProfile = () => {
   const orderActive = location.state.ActiveTab;
   const paymentStatus = location.state.Status;
   const cacheOrder = location.state.catchOrder;
+  const checkoutResult = location.state.checkoutResult;
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
@@ -40,8 +41,9 @@ const UserProfile = () => {
     getListOrder();
     if (orderActive) {
       setActiveTab(orderActive);
-      if (paymentStatus === "FAILED")
-        toast.error("Thanh toán không thành công !");
+      if (checkoutResult === true) toast.error("Thao tác bị hoàn tác do giỏ hàng không tồn tại")
+        if (paymentStatus === "FAILED")
+          toast.error("Thanh toán không thành công !");
       if (cacheOrder == true)
         localStorage.setItem(
           "cacheOrder",
