@@ -7,7 +7,11 @@ import com.example.store.conveniencestore.Util.Specification.ProductSpec;
 import com.example.store.conveniencestore.Util.Specification.PromotionSpec;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.repository.query.Param;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -70,6 +74,7 @@ public class PromotionService {
         deleteAllProdPromotion(promotion.getCouponId());
         return promotion;
     }
+    @Transactional
     public Promotion saveVariantPromotion(PromotionDTO promotionDTO) {
         Promotion promotion = new Promotion();
         promotion.setName(promotionDTO.getName());
@@ -199,11 +204,31 @@ public class PromotionService {
                     promotionSubCate.setSubCategory(subCategory);
                     promotionSubCate.setPromotion(promo);
                     promotionSubCate.setCreatedAt(promotionDTO.getCreatedAt());
-                    subCategoryRepository.save(subCategory);
+                    subPromoRepository.save(promotionSubCate);
                 }
             }
         }
         return promotion;
+    }
+    public void decreaseUsage(@Param("id") Long promotionId) {
+        if (promotionId == null) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(404),"Promotion not found");
+        }
+        int count = promotionRepository.decreaseUsage(promotionId);
+        if(count != 1) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(409),"Promotion is exceeded the limit");
+        }
+
+    }
+    public Promotion findPromotionByIdForUpdate(long id) {
+        return promotionRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Promotion not found."
+                        )
+                );
     }
     public PromotionProduct savePromotionProduct(PromotionProduct promotionProduct) {
         return prodPromotionRepository.save(promotionProduct);
@@ -242,6 +267,10 @@ public class PromotionService {
     }
     public void deleteAllBrandPromotion(long promotion) {
         brandPromoRepository.deleteAllByPromotion_CouponId(promotion);
+    }
+    public void deleteAllSubCatePromotion(long promotionId) {
+        subPromoRepository
+                .deleteAllByPromotion_CouponId(promotionId);
     }
     public void deleteAllCatePromotion(long promotion) {
         catePromotionRepository.deleteAllByPromotion_CouponId(promotion);

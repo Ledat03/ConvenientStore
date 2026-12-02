@@ -1,11 +1,13 @@
 package com.example.store.conveniencestore.DTO;
-
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.Positive;
 import lombok.Data;
 
 @Data
+@JsonIgnoreProperties({"productId", "unitPrice"})
 public class OrderItemDTO {
-    private long productId;
+    @Positive
     private long variantId;
-    private long quantity;
-    private long unitPrice;
+    @Positive
+    private int quantity;
 }

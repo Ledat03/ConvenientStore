@@ -13,5 +13,4 @@ public interface SubCategoryRepository extends JpaRepository<SubCategory, Long> 
     SubCategory findById(long id);
     List<SubCategory> findAll();
     SubCategory findBySubCategoryName(String subCategoryName);
-
 }

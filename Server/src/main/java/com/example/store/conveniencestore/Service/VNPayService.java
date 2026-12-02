@@ -28,7 +28,7 @@ public class VNPayService {
         String vnp_Version = "2.1.0";
         String vnp_Command = "pay";
         String orderType = "other";
-        int totalAmount = payment.getAmount().multiply(BigDecimal.valueOf(100)).intValue();
+        long totalAmount = payment.getAmount().movePointRight(2).longValueExact();
         String bankCode = req.getParameter("bankCode");
 
         String vnp_TxnRef = payment.getTransactionId();
@@ -40,7 +40,7 @@ public class VNPayService {
         vnp_Params.put("vnp_Version", vnp_Version);
         vnp_Params.put("vnp_Command", vnp_Command);
         vnp_Params.put("vnp_TmnCode", vnp_TmnCode);
-        vnp_Params.put("vnp_Amount", String.valueOf(totalAmount));
+        vnp_Params.put("vnp_Amount", Long.toString(totalAmount));
         vnp_Params.put("vnp_CurrCode", "VND");
 
         if (bankCode != null && !bankCode.isEmpty()) {

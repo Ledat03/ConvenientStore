@@ -116,6 +116,7 @@ public class SecurityToken {
                     return null;
                 });
     }
+
     public static Set<String> getCurrentUserRoles() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         Authentication authentication = securityContext.getAuthentication();

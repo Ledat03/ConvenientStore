@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -11,6 +12,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,6 +33,7 @@ import com.nimbusds.jose.util.Base64;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -111,7 +114,8 @@ public class SecurityConfig {
                         "/api/check/login",
                         "/api/check/signup",
                         "/api/chatbot/message",
-                        "/product/all_products"
+                        "/product/all_products",
+                        "/order/pre/checkout"
                 )
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
@@ -131,13 +135,32 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    public SecurityFilterChain jwtFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain jwtFilterChain(HttpSecurity http,JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
      http
                 .securityMatcher("/**")
                 .csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/user/create").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/user/update/admin").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,"/user/view/admin", "/user/filter").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/user/delete/**").hasRole("ADMIN")
+                        .requestMatchers(
+                                "/order/delete",
+                                "/order/filter",
+                                "/order/view/management",
+                                "/order/update/delivery",
+                                "/order/update/payment",
+                                "/import/**",
+                                "/brand/**",
+                                "/product/add",
+                                "/product/update",
+                                "product/delete/**",
+                                "promotion/add",
+                                "promotion/update",
+                                "promotion/delete").hasAnyRole("ADMIN","EMPLOYEE")
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(Customizer.withDefaults())
+                        oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                                 .authenticationEntryPoint(entryPointConfig)
                 )
                 .cors(cors -> cors.configurationSource(request -> {
@@ -155,11 +178,15 @@ public class SecurityConfig {
     }
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter jwtGrantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        jwtGrantedAuthoritiesConverter.setAuthorityPrefix("");
-        jwtGrantedAuthoritiesConverter.setAuthoritiesClaimName("permissions");
         JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwtGrantedAuthoritiesConverter);
+        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            String role = jwt.getClaim("role");
+            if(role == null || role.isBlank()){
+                return List.of();
+            }
+            String authorities = "ROLE_" + role.strip().toUpperCase(Locale.ROOT);
+            return List.of(new SimpleGrantedAuthority(authorities));
+        });
         return jwtAuthenticationConverter;
     }
 }

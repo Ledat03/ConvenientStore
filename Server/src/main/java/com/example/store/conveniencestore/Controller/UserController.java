@@ -27,17 +27,17 @@ public class UserController {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
 
-    @GetMapping("/view")
+    @GetMapping("/view/admin")
     public ResponseEntity<Object> getUsers() {
         return ResponseEntity.ok().body(userService.handleListUser());
     }
-    @GetMapping("/view-user")
+    @GetMapping("/view")
     public ResponseEntity<Object> getUser(@RequestParam("id") Long id) {
         User user = userService.findById(id);
         UserDTO userDTO = new UserDTO(user);
         return ResponseEntity.ok().body(userDTO);
     }
-    @PutMapping("/update-user")
+    @PutMapping("/update")
     public ResponseEntity<Object> updateUserProfile(@Valid @RequestBody UserDTO userDTO) {
         User user = userService.findById(userDTO.getId());  
         Role role =  userService.findByName("user");
@@ -56,7 +56,7 @@ public class UserController {
         }
         return ResponseEntity.ok().body(userDTO);
     }
-    @PutMapping("/update")
+    @PutMapping("/update/admin")
     public ResponseEntity<Object> updateUser(@Valid @RequestBody UserDTO userDTO) {
         Role role =  userService.findByName(userDTO.getRole());
         if(role != null) {

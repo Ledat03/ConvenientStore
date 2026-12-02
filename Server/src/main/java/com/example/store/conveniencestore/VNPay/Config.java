@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class Config {
 
     public static String vnp_PayUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-    public static String vnp_ReturnUrl = "https://convenientstore-production.up.railway.app/order/vnpay_jsp/vnpay_return";
+    public static String vnp_ReturnUrl = "https://base-store-vn.vercel.app/order/vnpay_jsp/vnpay_return";
     public static String vnp_TmnCode = "CX7V9NMZ";
     public static String secretKey = "KPURMLBIWEGAZZHRBOGYMAWLLYTXXBEN";
     public static String vnp_ApiUrl = "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";

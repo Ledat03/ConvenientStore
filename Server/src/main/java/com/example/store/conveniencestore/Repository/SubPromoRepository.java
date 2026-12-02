@@ -10,4 +10,5 @@ public interface SubPromoRepository extends JpaRepository<PromotionSubCate, Long
     PromotionSubCate findById(long id);
     @NonNull
     PromotionSubCate save(@NonNull PromotionSubCate promotionSubCate);
+    void deleteAllByPromotion_CouponId(long couponId);
 }

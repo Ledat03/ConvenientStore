@@ -2,7 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { Modal, Button } from "react-bootstrap";
 import { useLocation, useNavigate } from "react-router-dom";
 import "../../assets/scss/checkout.scss";
-import { fetchListPromotion } from "../../services/GetAPI";
+import { toast } from "react-toastify";
+import { fetchListPromotion, preCheckout } from "../../services/GetAPI";
 import Logo from "../../assets/v-vnpay.svg";
 import { addCheckout } from "../../services/UserSevice";
 export default function Checkout() {
@@ -34,6 +35,7 @@ export default function Checkout() {
   });
   const submitLock = useRef(false);
   useEffect(() => {
+    handlePreCheckout();
     fetchRelativePromo();
   }, [checkoutInfo]);
   useEffect(() => {
@@ -57,60 +59,62 @@ export default function Checkout() {
       window.removeEventListener("pageshow", redirectIfSubmitted);
     };
   }, [navigate, user]);
-  const saveCheckout = async () => {
-    if (submitLock.current) {
-      return;
+  const handlePreCheckout = async () => {
+    if(sessionStorage.getItem("checkoutId")) return;
+    const res = await preCheckout();
+    console.log(res);
+    
+    if (res.status === 200) {
+      sessionStorage.setItem("checkoutId", res.data.responseData);
     }
+  };
+  console.log(sessionStorage.getItem("checkoutId"));
+  const saveCheckout = async () => {
+    if (submitLock.current || !checkoutInfo?.length) return;
     submitLock.current = true;
-    sessionStorage.setItem(CHECKOUT_SUBMITTED_KEY, "true");
-    let order = {
-      userId: user.id,
-      receiverName: formData.firstName + " " + formData.lastName,
+    setLoading(true);
+    const order = {
+      checkoutId: sessionStorage.getItem("checkoutId"),
+      receiverName: `${formData.firstName} ${formData.lastName}`.trim(),
       deliveryPhone: formData.phoneNumber,
-      receiverAddress: formData.address + " , " + formData.city,
+      receiverAddress: `${formData.address}, ${formData.city}`,
       deliveryMethod: formData.deliveryMethod,
       paymentMethod: formData.paymentMethod,
-      payTotal: salePrices,
-      promotionId: selectedPromotion !== null ? selectedPromotion.id : 0,
+      promotionId: selectedPromotion?.id ?? 0,
       items: checkoutInfo.map((item) => ({
-        productId: item.product.productId,
         variantId: item.productVariant.id,
         quantity: item.quantity,
-        unitPrice:
-          item.productVariant.salePrice != 0
-            ? item.productVariant.salePrice
-            : item.productVariant.price,
       })),
     };
-    // const error = {};
-    // if (!formData.firstName.trim()) error.firstName = "Bạn cần nhập họ !";
-    // if (!formData.lastName.trim()) error.lastName = "Bạn cần nhập tên !";
-    // if (!formData.address.trim()) error.address = "Bạn cần nhập địa chỉ !";
-    // if (!formData.city.trim()) error.city = "Trường này không được trống !";
-    // if (!formData.phoneNumber.trim()) error.phoneNumber = "Bạn cần nhập số điện thoại!";
-    // if (error != undefined) {
-    //   toast.error("Bạn cần nhập đầy đủ các trường thông tin");
-    //   console.log(Validate);
-    //   return;
-    // }
-    setLoading(true);
+
     try {
       const res = await addCheckout(order);
-      if (formData.paymentMethod === "COD") {
-        navigate("/ordercheck", { replace: true });
-      } else {
-        window.location.replace(res.data.responseData);
-        navigate("/userprofile", {
-          replace: true,
-          state: {
-            User: user,
-            ActiveTab: "orders",
-          },
-        });
+      const isCod = order.paymentMethod === "COD";
+      const expectedStatus = isCod ? 202 : 201;
+
+      if (res?.status !== expectedStatus) {
+        throw res ?? new Error("Không nhận được phản hồi khi đặt hàng.");
       }
-      setLoading(false);
+
+      sessionStorage.setItem(CHECKOUT_SUBMITTED_KEY, "true");
+
+      if (isCod) {
+        navigate("/ordercheck", { replace: true });
+        return;
+      }
+
+      window.location.replace(res.data.responseData);
     } catch (error) {
-      console.log(error);
+      submitLock.current = false;
+      const message = error.response?.data?.message;
+
+      toast.error(
+        typeof message === "string"
+          ? message
+          : "Không thể đặt hàng. Vui lòng kiểm tra lại thông tin.",
+      );
+    } finally {
+      setLoading(false);
     }
   };
   const fetchRelativePromo = async () => {

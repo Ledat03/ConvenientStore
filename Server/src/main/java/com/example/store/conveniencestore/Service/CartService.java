@@ -24,16 +24,37 @@ public class CartService {
 
     @Transactional
     public RestResponse<String> AddNewProductToCart(long userId, long productId, long variantId, int quantity) throws CardException {
-        Cart userCart = cartRepository.findByUser_Id(userId);
-        CartDetail cartItem = cartDetailRepository.findByProduct_ProductIdAndCartIdAndProductVariant_VariantId(productId,userCart.getId(),variantId);
         ProductVariant productVariant = variantRepository.findByVariantId(variantId);
         if (productVariant.getStock() < quantity) {
             throw new CardException("Mặt hàng này tạm thời đã hết !");
-        }else if (cartItem != null && productVariant.getStock() < cartItem.getQuantity() + quantity) {
-            throw new CardException("Mặt hàng này tạm thời đã hết");
         }
-
-        if(userCart != null) {
+        Cart userCart = cartRepository.findByUser_Id(userId);
+        if(userCart == null) {
+            if (quantity == 1) {
+                Cart newCart = new Cart();
+                CartDetail newCartDetail = new CartDetail();
+                newCart.setUser(userRepository.findById(userId));
+                newCartDetail.setProduct(productRepository.findById(productId));
+                newCartDetail.setProductVariant(variantRepository.findByVariantId(variantId));
+                newCartDetail.setCart(newCart);
+                newCartDetail.setQuantity(1);
+                newCart.setSumQuantity(1);
+                cartRepository.save(newCart);
+                cartDetailRepository.save(newCartDetail);
+                return RestResponse.ok(201, "Tạo mới giỏ hàng và thêm thành công !");
+            }
+            Cart newCart = new Cart();
+            CartDetail newCartDetail = new CartDetail();
+            newCart.setUser(userRepository.findById(userId));
+            newCartDetail.setProduct(productRepository.findById(productId));
+            newCartDetail.setProductVariant(variantRepository.findByVariantId(variantId));
+            newCartDetail.setCart(newCart);
+            newCartDetail.setQuantity(quantity);
+            newCart.setSumQuantity(quantity);
+            cartRepository.save(newCart);
+            cartDetailRepository.save(newCartDetail);
+            return RestResponse.ok(201, "Tạo mới giỏ hàng và thêm nhiều thành công !");
+        }
             CartDetail newCartDetail = cartDetailRepository.findByProduct_ProductIdAndCartIdAndProductVariant_VariantId( productId,userCart.getId(),variantId);
             if (newCartDetail != null && quantity == 1) {
                 newCartDetail.setQuantity(newCartDetail.getQuantity() + 1);
@@ -70,35 +91,6 @@ public class CartService {
                 cartDetailRepository.save(newCartDetail);
                 return RestResponse.ok(200,"Thêm vào giỏ hàng thành công !");
             }
-        }
-        if(userCart == null){
-            if(quantity == 1) {
-                Cart newCart = new Cart();
-                CartDetail newCartDetail = new CartDetail();
-                newCart.setUser(userRepository.findById(userId));
-                newCartDetail.setProduct(productRepository.findById(productId));
-                newCartDetail.setProductVariant(variantRepository.findByVariantId(variantId));
-                newCartDetail.setCart(newCart);
-                newCartDetail.setQuantity(1);
-                newCart.setSumQuantity(1);
-                cartRepository.save(newCart);
-                cartDetailRepository.save(newCartDetail);
-                return RestResponse.ok(201,"Tạo mới giỏ hàng và thêm thành công !");
-            }
-            if (quantity != 1) {
-                Cart newCart = new Cart();
-                CartDetail newCartDetail = new CartDetail();
-                newCart.setUser(userRepository.findById(userId));
-                newCartDetail.setProduct(productRepository.findById(productId));
-                newCartDetail.setProductVariant(variantRepository.findByVariantId(variantId));
-                newCartDetail.setCart(newCart);
-                newCartDetail.setQuantity(quantity);
-                newCart.setSumQuantity(quantity);
-                cartRepository.save(newCart);
-                cartDetailRepository.save(newCartDetail);
-                return  RestResponse.ok(201,"Tạo mới giỏ hàng và thêm nhiều thành công !");
-            }
-        }
         return RestResponse.error(400,"Something went wrong !");
     }
     public Cart getUserCart(long userId) {

@@ -12,22 +12,22 @@ import com.example.store.conveniencestore.Repository.*;
 import com.example.store.conveniencestore.VNPay.Config;
 import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.math.RoundingMode;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -41,6 +41,8 @@ public class OrderService {
     private final GmailService gmailService;
     private final CartService cartService;
     private final VNPayService vNPayService;
+    private final UserPromoRepository userPromoRepository;
+    private final CRService crService;
 
     public Delivery getDeliveryById(Long deliveryId) {
         return deliveryRepository.findByDeliveryId(deliveryId);
@@ -78,12 +80,195 @@ public class OrderService {
     public Page<Order> getOrdersByFilter(String name , LocalDateTime now,LocalDateTime past, DeliveryStatus deliveryStatus, TransactionStatus paymentStatus, Pageable pageable) {
            return orderRepository.getOrdersByNameAndDateAndStateAndPaymentStatus(name,now,past,deliveryStatus,paymentStatus,pageable);
     }
-    @Transactional
-    public Order createOrder(OrderDTO orderDTO) {
+    private record CheckoutLine(
+            ProductVariant variant,
+            int quantity,
+            BigDecimal total
+    ) {}
+
+
+    private List<CheckoutLine> loadCheckoutLines(List<OrderItemDTO> items) {
+        List<CheckoutLine> lines = new ArrayList<>();
+        Set<Long> seenVariants = new HashSet<>();
+        if (items == null || items.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order items must not be empty."
+            );
+        }
+
+        for (OrderItemDTO item : items) {
+            if (!seenVariants.add(item.getVariantId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Variant is duplicated."
+                );
+            }
+
+            if (item.getQuantity() <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Quantity must be greater than zero."
+                );
+            }
+            ProductVariant variant =
+                    productService.findProductVariantById(item.getVariantId());
+
+            if (variant == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Variant not found."
+                );
+            }
+
+            if (variant.getStock() < item.getQuantity()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Not enough stock."
+                );
+            }
+            double price = variant.getSalePrice() == 0
+                    ? variant.getPrice()
+                    : variant.getSalePrice();
+
+            if (!Double.isFinite(price) || price <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "variant price is invalid."
+                );
+            }
+
+            BigDecimal unitPrice =
+                    BigDecimal.valueOf(price).setScale(0, RoundingMode.HALF_UP);
+            BigDecimal lineTotal =
+                    unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
+
+            lines.add(new CheckoutLine(variant,item.getQuantity(), lineTotal));
+
+        }
+        return lines.stream().sorted(Comparator.comparingLong(line -> line.variant.getVariantId())).toList();
+    }
+
+    private OrderItem createOrderItem(Order order, CheckoutLine line) {
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setProduct(line.variant().getProduct());
+        item.setProductVariant(line.variant());
+        item.setQuantity(line.quantity());
+        item.setTotalPrice(line.total().doubleValue());
+        return saveOrderItem(item);
+    }
+
+    private Payment createPayment(
+            Order order,
+            PaymentMethod method,
+            BigDecimal total
+    ) {
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentMethod(method);
+        payment.setAmount(total);
+        payment.setPaymentStatus(TransactionStatus.PENDING);
+        payment.setTransactionId(Config.getRandomNumber(8));
+        return savePayment(payment);
+    }
+
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public RestResponse<String> handleAddOrder(
+            OrderDTO dto,
+            String buyerEmail,
+            HttpServletRequest request
+    ) throws UnsupportedEncodingException, MessagingException {
+        User user = userService.findByEmail(buyerEmail);
+        if (user == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Account isn't exist !."
+            );
+        }
+
+        CheckoutRequest checkoutRequest = crService.getCheckoutRequestByUUID(dto.getCheckoutId());
+        if(checkoutRequest == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Checkout request not found."
+            );
+
+        }
+        if (checkoutRequest.getUserId() != user.getId()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You don't have permission to access this checkout."
+            );
+        }
+        String requestHash = crService.hashCheckoutRes(dto);
+        if (checkoutRequest.isCompleted()) {
+            if (!requestHash.equals(checkoutRequest.getRequestHash())) {
+                return RestResponse.error(
+                        409,
+                        "Checkout ID was already used with a different payload."
+                );
+            }
+
+            return RestResponse.ok(
+                    checkoutRequest.getResponseStatus(),
+                    checkoutRequest.getResponseBody()
+            );
+        }
+        List<CheckoutLine> lines = loadCheckoutLines(dto.getItems());
+        BigDecimal subtotal = lines.stream()
+                .map(CheckoutLine::total)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Promotion promotion = loadPromotion(dto.getPromotionId());
+        BigDecimal discount = calculateDiscount(promotion, user, lines);
+        BigDecimal total = subtotal.subtract(discount);
+
+        if (total.compareTo(new BigDecimal("99999999.99")) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Total price of order is exceeded !."
+            );
+        }
+
+        if (dto.getPaymentMethod() == PaymentMethod.E_WALLET
+                && total.signum() == 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Order with 0 price can't be paid with VNPay!."
+            );
+        }
+
         Order order = new Order();
-        order.setUser(userService.findById(orderDTO.getUserId()));
-        order.setTotal(Double.parseDouble(orderDTO.getPayTotal()));
-        return saveOrder(order);
+        order.setUser(user);
+        order.setTotal(total.doubleValue());
+        saveOrder(order);
+        Delivery delivery = createDelivery(dto, order);
+
+        List<OrderItem> orderItems = new ArrayList<>();
+        for (CheckoutLine line : lines) {
+            productService.decreaseVariantStock(line.variant.getVariantId(),line.quantity);
+            orderItems.add(createOrderItem(order, line));
+        }
+
+        Payment payment = createPayment(order, dto.getPaymentMethod(), total);
+        order.setDelivery(delivery);
+        order.setPayment(payment);
+        saveOrder(order);
+
+        if (promotion != null) {
+            promotionService.decreaseUsage(promotion.getCouponId());
+            createPromotionUser(user, promotion);
+        }
+
+        String paymentUrl = dto.getPaymentMethod() == PaymentMethod.E_WALLET
+                ? vNPayService.createPaymentURL(request, payment, delivery, user)
+                : null;
+        int responseStatus = paymentUrl == null ? 202 : 201;
+        String responseBody = paymentUrl == null
+                ? "Order is on progress"
+                : paymentUrl;
+        checkoutRequest.complete(requestHash,order.getId(),responseStatus,responseBody);
+        crService.saveCR(checkoutRequest);
+        if (user.getCart() != null) {
+            cartService.deleteAllCartDetail(user.getCart());
+        }
+        gmailService.sendEmail(user, order, delivery.getReceiver_name(), orderItems);
+        crService.deleteAllByCartId(user.getCart().getId());
+        return RestResponse.ok(responseStatus, responseBody);
     }
     @Transactional
     public Delivery createDelivery(OrderDTO orderDTO, Order order) {
@@ -98,28 +283,7 @@ public class OrderService {
         delivery.setCreated_at(Date.from(Instant.now()));
         return saveDelivery(delivery);
     }
-    @Transactional
-    public OrderItem createOrderItem(Order order, OrderItemDTO orderItemDTO) {
-        OrderItem orderItem = new OrderItem();
-        orderItem.setOrder(order);
-        orderItem.setProduct(productService.findProductById(orderItemDTO.getProductId()));
-        orderItem.setQuantity(orderItemDTO.getQuantity());
-        orderItem.setTotalPrice(Double.parseDouble(String.valueOf(orderItemDTO.getQuantity())) * orderItemDTO.getUnitPrice());
-        orderItem.setProductVariant(productService.findProductVariantById(orderItemDTO.getVariantId()));
-        return saveOrderItem(orderItem);
-    }
-    @Transactional
-    public Payment createPayment(Order order,OrderDTO orderDTO) {
-        Payment payment = new Payment();
-        payment.setOrder(order);
-        payment.setPaymentMethod(PaymentMethod.valueOf(orderDTO.getPaymentMethod()));
-        BigDecimal total = BigDecimal.valueOf(Long.parseLong(orderDTO.getPayTotal()));
-        payment.setAmount(total);
-        payment.setPaymentStatus(TransactionStatus.PENDING);
-        payment.setTransactionId(Config.getRandomNumber(8));
-        payment.setCreatedAt(LocalDateTime.now());
-        return savePayment(payment);
-    }
+
     @Transactional
     public PromotionUser createPromotionUser(User user,Promotion promotion) {
         PromotionUser promotionUser = new PromotionUser();
@@ -128,45 +292,106 @@ public class OrderService {
         promotionUser.setUser(user);
         return promotionService.savePromotionUserUsage(promotionUser);
     }
-    @Transactional
-    public Payment handleAddOrderItems(OrderDTO orderDTO,Order order,Delivery delivery,User user) throws  MessagingException {
-        List<OrderItem> orderItems = new ArrayList<>();
-        for (OrderItemDTO orderItemDTO : orderDTO.getItems()) {
-            OrderItem item = createOrderItem(order, orderItemDTO);
-            ProductVariant variant = productService.findProductVariantById(orderItemDTO.getVariantId());
-            variant.setStock(variant.getStock() - orderItemDTO.getQuantity());
-            productService.saveVariant(variant);
-            orderItems.add(item);
+
+    private Promotion loadPromotion(long promotionId) {
+        if (promotionId == 0) {
+            return null;
         }
-        Payment payment = createPayment(order, orderDTO);
-        order.setDelivery(delivery);
-        order.setPayment(payment);
-        saveOrder(order);
-        cartService.deleteAllCartDetail(user.getCart());
-        gmailService.sendEmail(user,order, delivery.getReceiver_name(),orderItems);
-        return payment;
+        return promotionService
+                .findPromotionByIdForUpdate(promotionId);
     }
-    @Transactional
-    public RestResponse<String> handleAddOrder(Optional<OrderDTO> orderDTO , HttpServletRequest request) throws UnsupportedEncodingException, MessagingException {
-        if (orderDTO.isPresent()) {
-            Order order = createOrder(orderDTO.get());
-            User user = userService.findById(orderDTO.get().getUserId());
-            Delivery delivery = createDelivery(orderDTO.get(), order);
-            Payment payment = handleAddOrderItems(orderDTO.get(), order, delivery, user);
-            if(orderDTO.get().getPromotionId() != 0){
-                Promotion promotion = promotionService.findPromotionById(orderDTO.get().getPromotionId());
-                promotion.setUsageLimit(promotion.getUsageLimit() - 1);
-                promotionService.savePromo(promotion);
-                createPromotionUser(user,promotion);
-            }
-            if (orderDTO.get().getPaymentMethod().equals("COD")) {
-                return RestResponse.ok(202,"Order is on progress");
-            } else if (orderDTO.get().getPaymentMethod().equals("E_WALLET")) {
-                String paymentURL = vNPayService.createPaymentURL(request, payment, delivery, user);
-                return RestResponse.ok(201, paymentURL);
-            }
+
+    private BigDecimal calculateDiscount(
+            Promotion promotion,
+            User user,
+            List<CheckoutLine> lines
+    ) {
+        if (promotion == null) {
+            return BigDecimal.ZERO;
         }
-        return RestResponse.error(400,"Something went wrong!");
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!promotion.isActive()
+                || promotion.getStartDate() == null
+                || promotion.getEndDate() == null
+                || now.isBefore(promotion.getStartDate())
+                || now.isAfter(promotion.getEndDate())
+                || promotion.getUsedCount() == promotion.getUsageLimit()) {
+                throw invalidPromotion("Promotion isn't active,may reach a limit or out of date.");
+        }
+
+
+        int userLimit = Math.max(1, promotion.getUserUsageLimit());
+        if (userPromoRepository.countByPromotionAndUser(promotion, user) >= userLimit) {
+            throw invalidPromotion("User has already used promotion .");
+        }
+
+        if (promotion.getScope() == null || promotion.getType() == null) {
+            throw invalidPromotion("Promotion type isn't exist.");
+        }
+
+        BigDecimal eligibleSubtotal = lines.stream()
+                .filter(line -> isEligible(promotion, line.variant().getProduct()))
+                .map(CheckoutLine::total)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (eligibleSubtotal.signum() == 0
+                || eligibleSubtotal.compareTo(
+                BigDecimal.valueOf(promotion.getMinOrderValue())
+        ) < 0) {
+            throw invalidPromotion("User cart isn't eligible to use promotion .");
+        }
+
+        BigDecimal maxDiscount = BigDecimal.valueOf(promotion.getMaxDiscount());
+        BigDecimal discount = switch (promotion.getType()) {
+            case PERCENTAGE -> eligibleSubtotal
+                    .multiply(BigDecimal.valueOf(promotion.getDiscountValue()))
+                    .movePointLeft(2)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .min(maxDiscount);
+            case FIXED_AMOUNT -> maxDiscount;
+
+            case FREE_SHIPPING ->
+                    throw invalidPromotion("Checkout doesn't support free shipping.");
+        };
+
+        if (discount.signum() <= 0) {
+            throw invalidPromotion("Doesn't fit any type of promotion.");
+        }
+
+        return discount.min(eligibleSubtotal);
+    }
+
+    private boolean isEligible(Promotion promotion, Product product) {
+        return switch (promotion.getScope()) {
+            case ALL -> true;
+
+            case PRODUCT -> promotion.getPromotionProducts().stream()
+                    .anyMatch(link ->
+                            link.getProduct().getProductId() == product.getProductId());
+
+            case BRAND -> product.getBrand() != null
+                    && promotion.getPromotionBrands().stream()
+                    .anyMatch(link ->
+                            link.getBrand().getBrandId()
+                                    == product.getBrand().getBrandId());
+
+            case CATEGORY -> product.getCategory() != null
+                    && promotion.getCouponCategories().stream()
+                    .anyMatch(link ->
+                            link.getCategory().getCategory_id()
+                                    == product.getCategory().getCategory_id());
+
+            case SUBCATEGORY -> product.getSubCategory() != null
+                    && promotion.getPromotionSubCates().stream()
+                    .anyMatch(link ->
+                            link.getSubCategory().getId()
+                                    == product.getSubCategory().getId());
+        };
+    }
+
+    private ResponseStatusException invalidPromotion(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
     @Transactional
     public RestResponse<Object> handleUpdatePayment(PaymentDTO paymentDTO){
@@ -192,31 +417,68 @@ public class OrderService {
         }
         return RestResponse.error(400,"Something went wrong!");
     }
-    @Transactional
-    public RestResponse<Object> handleUpdateDelivery(ResDeliveryDTO resDeliveryDTO){
-        Delivery delivery = getDeliveryById(resDeliveryDTO.getDeliveryId());
-        if (delivery !=null) {
-            delivery.setReceiver_name(resDeliveryDTO.getReceiverName());
-            delivery.setReceiver_phone(resDeliveryDTO.getReceiverPhone());
-            delivery.setDelivery_method(resDeliveryDTO.getDeliveryMethod());
-            if (resDeliveryDTO.getDeliveryStatus().equals(DeliveryStatus.CANCELLED)) {
-                Order order = delivery.getOrder();
-                for(OrderItem item : order.getOrderDetails()) {
-                    ProductVariant productVariant = item.getProductVariant();
-                    productVariant.setStock(productVariant.getStock() + item.getQuantity());
-                    productService.saveVariant(productVariant);
-                }
-            }
-            delivery.setDelivery_status(resDeliveryDTO.getDeliveryStatus());
-            delivery.setDelivery_date(resDeliveryDTO.getDeliveryDate());
-            delivery.setDelivered_at(resDeliveryDTO.getDeliveredTime());
-            delivery.setTracking_number(resDeliveryDTO.getTrackingNumber());
-            delivery.setDelivery_fee(resDeliveryDTO.getDeliveryFee());
-            delivery.setDelivery_address(resDeliveryDTO.getDeliveryAddress());
-            delivery.setUpdated_at(Date.from(Instant.now()));
-            saveDelivery(delivery);
-            return RestResponse.ok(200,resDeliveryDTO);
+    @Transactional(rollbackFor = Exception.class)
+    public RestResponse<Object> handleUpdateDelivery(
+            ResDeliveryDTO resDeliveryDTO) {
+        Delivery delivery = deliveryRepository
+                .findByIdForUpdate(resDeliveryDTO.getDeliveryId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery not found."
+                ));
+        DeliveryStatus currentStatus = delivery.getDelivery_status();
+        DeliveryStatus newStatus = resDeliveryDTO.getDeliveryStatus();
+        if (newStatus == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Delivery status is required."
+            );
         }
-        return RestResponse.error(400,"Something went wrong!");
+        if (currentStatus == DeliveryStatus.CANCELLED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cancelled delivery cannot change status."
+            );
+        }
+
+        if (currentStatus == DeliveryStatus.DELIVERED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Completed delivery cannot change status."
+            );
+        }
+
+        if (newStatus == DeliveryStatus.CANCELLED) {
+
+            Order order = delivery.getOrder();
+
+            List<OrderItem> items = order.getOrderDetails()
+                    .stream()
+                    .sorted(Comparator.comparingLong(
+                            item -> item.getProductVariant()
+                                    .getVariantId()
+                    ))
+                    .toList();
+
+            for (OrderItem item : items) {
+                productService.increaseVariantStock(
+                        item.getProductVariant().getVariantId(),
+                        item.getQuantity()
+                );
+            }
+        }
+        delivery.setReceiver_name(resDeliveryDTO.getReceiverName());
+        delivery.setReceiver_phone(resDeliveryDTO.getReceiverPhone());
+        delivery.setDelivery_method(resDeliveryDTO.getDeliveryMethod());
+        delivery.setDelivery_status(newStatus);
+        delivery.setDelivery_date(resDeliveryDTO.getDeliveryDate());
+        delivery.setDelivered_at(resDeliveryDTO.getDeliveredTime());
+        delivery.setTracking_number(resDeliveryDTO.getTrackingNumber());
+        delivery.setDelivery_fee(resDeliveryDTO.getDeliveryFee());
+        delivery.setDelivery_address(resDeliveryDTO.getDeliveryAddress());
+        delivery.setUpdated_at(Date.from(Instant.now()));
+        saveDelivery(delivery);
+
+        return RestResponse.ok(200, resDeliveryDTO);
     }
 }

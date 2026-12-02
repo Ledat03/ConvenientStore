@@ -18,6 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -64,7 +65,35 @@ public class ProductService {
     public List<Product> findAllProductsByBrand(String brandName) {
         return productRepository.findByBrand_BrandName(brandName);
     }
+    @Transactional
+    public void decreaseVariantStock(Long id, int quantity) {
+        if (quantity <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be greater than zero");
+        }
+        int result = variantRepository.decreaseStock(id, quantity);
+        if(result == 0){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Variant stock not enough");
+        }
+    }
+    @Transactional
+    public void increaseVariantStock(Long id, long quantity) {
 
+        if (quantity <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid quantity."
+            );
+        }
+
+        int result = variantRepository.increaseStock(id, quantity);
+
+        if (result != 1) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Variant not found."
+            );
+        }
+    }
     @Transactional
     public void save(Product product) {
         productRepository.save(product);

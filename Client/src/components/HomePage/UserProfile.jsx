@@ -18,7 +18,7 @@ const UserProfile = () => {
   const [userInfo, setUserInfo] = useState({});
   const [Order, setOrder] = useState();
   const location = useLocation();
-  const user = location.state.User;
+  let user = location.state.User;
   const orderActive = location.state.ActiveTab;
   const paymentStatus = location.state.Status;
   const cacheOrder = location.state.catchOrder;
@@ -27,6 +27,7 @@ const UserProfile = () => {
     newPassword: "",
     confirmPassword: "",
   });
+  let userData = JSON.parse(localStorage.getItem("user"));
   const [loading, setLoading] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
@@ -73,6 +74,13 @@ const UserProfile = () => {
       setLoading(true);
       const res = await updateInfo(userInfo);
       if (res) toast.success("Cập nhật thông tin thành công !");
+      const newLocalData = {
+        id : user.id,
+        name:res.data.username,
+        username:res.data.email,
+        role:user.role
+      }
+      localStorage.setItem("user", JSON.stringify(newLocalData));
     } catch (error) {
       toast.error("Cập nhật thông tin thất bại !");
       console.log(error);
@@ -177,7 +185,7 @@ const UserProfile = () => {
           <a href="/">
             <h1>Base</h1>
           </a>
-          <p>Xin chào, {userInfo.username}!</p>
+          <p>Xin chào, {userData.name}!</p>
         </div>
         <nav className="sidebar-nav">
           <button

@@ -4,10 +4,14 @@ import com.example.store.conveniencestore.DTO.Response.ResDeliveryDTO;
 import com.example.store.conveniencestore.DTO.Response.ResOrderDTO;
 import com.example.store.conveniencestore.Domain.*;
 import com.example.store.conveniencestore.EnumType.DeliveryStatus;
-import com.example.store.conveniencestore.EnumType.PaymentMethod;
+import com.example.store.conveniencestore.Util.SecurityToken;
+import jakarta.servlet.http.Cookie;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 import com.example.store.conveniencestore.EnumType.TransactionStatus;
 import com.example.store.conveniencestore.Service.*;
-import com.example.store.conveniencestore.VNPay.Config;
 import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,13 +22,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
@@ -35,12 +35,31 @@ public class OrderController {
     private final OrderService orderService;
     private final ProductService productService;
     private final VNPayService vnPayService;
-
+    private final SecurityToken securityToken;
+    private final CRService crService;
     @PostMapping("/add")
-    public ResponseEntity<Object> addOrder(@RequestBody Optional<OrderDTO> orderDTO, HttpServletRequest request) throws UnsupportedEncodingException, MessagingException {
-        RestResponse<String> restResponse =  orderService.handleAddOrder(orderDTO,request);
-        return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
-        }
+    public ResponseEntity<RestResponse<String>> addOrder(
+            @Valid @RequestBody OrderDTO orderDTO,
+            @AuthenticationPrincipal Jwt jwt,
+
+            HttpServletRequest request
+    ) throws UnsupportedEncodingException, MessagingException {
+        RestResponse<String> result =
+                orderService.handleAddOrder(orderDTO, jwt.getSubject(), request);
+
+        return ResponseEntity.status(result.getStatusCode()).body(result);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<RestResponse<String>> handleOrderError(
+            ResponseStatusException exception
+    ) {
+        return ResponseEntity.status(exception.getStatusCode())
+                .body(RestResponse.error(
+                        exception.getStatusCode().value(),
+                        exception.getReason()
+                ));
+    }
     @PostMapping("/Re_Pay")
     public ResponseEntity<Object> RePayOrder(@RequestParam("id") long id, HttpServletRequest request) throws UnsupportedEncodingException {
             Order rePayOrder = orderService.findbyOrderId(id);
@@ -66,11 +85,18 @@ public class OrderController {
         }
        return ResponseEntity.ok("The order doesn't exist");
     }
-    @GetMapping("/view")
+    @GetMapping("/view/management")
     public ResponseEntity<Object> viewOrder() {
         List<Order> orders = orderService.findAll();
         List<ResOrderDTO> resOrderDTOs = orders.stream().map(ResOrderDTO::new).toList();
         return ResponseEntity.ok(resOrderDTOs);
+    }
+    @PostMapping("/pre/checkout")
+    public ResponseEntity<Object> preCheckout(HttpServletRequest request) {
+       String jwt = request.getHeader("Authorization").substring(7);
+       Jwt token = securityToken.checkRefreshToken(jwt);
+       String email = token.getSubject();
+        return ResponseEntity.status(HttpStatus.OK).body(crService.createCheckoutRes(email));
     }
     @GetMapping("/view/{id}")
     public ResponseEntity<Object> viewOrderById(@PathVariable("id") long id) {

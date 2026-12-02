@@ -13,7 +13,7 @@ const createNewUser = async (user) => {
   }
 };
 
-const handleListUser = async () => await APIsCustomize.get("user/view", { headers: { "Content-Type": "application/json" } });
+const handleListUser = async () => await APIsCustomize.get("user/view/admin", { headers: { "Content-Type": "application/json" } });
 const handleDeleteUser = async (userData) => await APIsCustomize.delete(`user/delete/${userData}`, { headers: { "Content-Type": "application/json" } });
 const handleUpdate = async (Id, Email, Password, FirstName, LastName, UserName, Phone, Address, Role) => {
   let UpdateUser = {
@@ -28,7 +28,7 @@ const handleUpdate = async (Id, Email, Password, FirstName, LastName, UserName, 
     lastName: LastName,
   };
   try {
-    const responseUpdate = await APIsCustomize.put("user/update", UpdateUser, { headers: { "Content-Type": "application/json" } });
+    const responseUpdate = await APIsCustomize.put("user/update/admin", UpdateUser, { headers: { "Content-Type": "application/json" } });
     return responseUpdate.data;
   } catch (error) {
     console.log("Update Error >>>>", error);
@@ -126,8 +126,9 @@ const fetchListOrder = async (data) => {
     return await APIsCustomize.get("/order/filter", { params: data, headers: { "Content-Type": "application/json" } });
   }
 };
+const preCheckout = async () => APIsCustomize.post("/order/pre/checkout",{headers: { "Content-Type": "application/json" }})
 const getRelatedProducts = async (params) => await APIsCustomize.get("/product/view/related_product", { params: { id: params }, headers: { "Content-Type": "application/json" } });
-const getAllOrder = async () => await APIsCustomize.get("/order/view", { headers: { "Content-Type": "application/json" } });
+const getAllOrder = async () => await APIsCustomize.get("/order/view/management", { headers: { "Content-Type": "application/json" } });
 const getAllImport = async () => await APIsCustomize.get("/import/view", { headers: { "Content-Type": "application/json" } });
 const fetchListOrderById = async (id) => await APIsCustomize.get(`/order/view/${id}`, { headers: { "Content-Type": "application/json" } });
 const updateDelivery = async (delivery) => await APIsCustomize.put("/order/update/delivery", delivery, { headers: { "Content-Type": "application/json" } });
@@ -145,4 +146,4 @@ const viewImport = async (filter) => {
 };
 const updateImport = async (inventImport) => await APIsCustomize.put("/import/update", inventImport, { headers: { "Content-Type": "application/json" } });
 const deleteImport = async (id) => await APIsCustomize.delete(`/import/delete?id=${id}`, { headers: { "Content-Type": "application/json" } });
-export { createNewUser, handleListUser, handleUpdate, handleDeleteUser, handleCategories, handleListSubCate, addNewProduct, fetchListProduct, getProductByAdvFilter, getFilterData, getNewProduct, getAllProducts, getRelatedProducts, getAllOrder, updateProduct, deleteProduct, AddNewVariant, GetListVariant, deleteVariant, UpdateVariantItem, fetchProductById, addNewPromotion, addBrand, updateBrand, deleteBrand, viewBrand, fetchListPromotion, updatePromotion, fetchListPromotionByFilter, deletePromotion, fetchListOrder, fetchListOrderById, updateDelivery, updatePayment, addImport, viewImport, updateImport, deleteImport, deleteOrder, getAllImport };
+export { createNewUser, handleListUser,preCheckout, handleUpdate, handleDeleteUser, handleCategories, handleListSubCate, addNewProduct, fetchListProduct, getProductByAdvFilter, getFilterData, getNewProduct, getAllProducts, getRelatedProducts, getAllOrder, updateProduct, deleteProduct, AddNewVariant, GetListVariant, deleteVariant, UpdateVariantItem, fetchProductById, addNewPromotion, addBrand, updateBrand, deleteBrand, viewBrand, fetchListPromotion, updatePromotion, fetchListPromotionByFilter, deletePromotion, fetchListOrder, fetchListOrderById, updateDelivery, updatePayment, addImport, viewImport, updateImport, deleteImport, deleteOrder, getAllImport };
