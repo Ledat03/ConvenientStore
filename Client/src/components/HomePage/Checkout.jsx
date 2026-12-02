@@ -60,10 +60,10 @@ export default function Checkout() {
     };
   }, [navigate, user]);
   const handlePreCheckout = async () => {
-    if(sessionStorage.getItem("checkoutId")) return;
+    if (sessionStorage.getItem("checkoutId")) return;
     const res = await preCheckout();
     console.log(res);
-    
+
     if (res.status === 200) {
       sessionStorage.setItem("checkoutId", res.data.responseData);
     }
@@ -97,7 +97,7 @@ export default function Checkout() {
       }
 
       sessionStorage.setItem(CHECKOUT_SUBMITTED_KEY, "true");
-
+      sessionStorage.removeItem("checkoutId");
       if (isCod) {
         navigate("/ordercheck", { replace: true });
         return;
