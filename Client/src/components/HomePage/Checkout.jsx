@@ -60,12 +60,13 @@ export default function Checkout() {
     };
   }, [navigate, user]);
   const handlePreCheckout = async () => {
-    if (sessionStorage.getItem("checkoutId")) return;
-    const res = await preCheckout();
+    const checkoutRequest = localStorage.getItem("checkoutId");
+    const res = await preCheckout(checkoutRequest);
     console.log(res);
-
-    if (res.status === 200) {
-      sessionStorage.setItem("checkoutId", res.data.responseData);
+    if (res.status === 201) {
+      localStorage.setItem("checkoutId", res.data.responseData);
+    }else if(res.status === 200){
+      console.log(res.data.responseData);
     }
   };
   console.log(sessionStorage.getItem("checkoutId"));
@@ -101,7 +102,7 @@ export default function Checkout() {
       }
 
       sessionStorage.setItem(CHECKOUT_SUBMITTED_KEY, "true");
-      sessionStorage.removeItem("checkoutId");
+      localStorage.removeItem("checkoutId");
       if (isCod) {
         navigate("/ordercheck", { replace: true });
         return;

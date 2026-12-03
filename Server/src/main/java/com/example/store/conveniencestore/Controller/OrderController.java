@@ -92,10 +92,14 @@ public class OrderController {
         return ResponseEntity.ok(resOrderDTOs);
     }
     @PostMapping("/pre/checkout")
-    public ResponseEntity<Object> preCheckout(HttpServletRequest request) {
+    public ResponseEntity<Object> preCheckout(HttpServletRequest request,@RequestParam(value = "checkoutId",required = false) Optional<String> checkoutId) {
        String jwt = request.getHeader("Authorization").substring(7);
        Jwt token = securityToken.checkRefreshToken(jwt);
        String email = token.getSubject();
+       if(checkoutId.isPresent()) {
+           RestResponse<Object> restResponse = crService.increaseVersion(checkoutId.get());
+        return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
+       }
         return ResponseEntity.status(HttpStatus.OK).body(crService.createCheckoutRes(email));
     }
     @GetMapping("/view/{id}")

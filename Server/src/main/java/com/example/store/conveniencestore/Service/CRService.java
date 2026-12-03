@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -30,10 +31,18 @@ public class CRService {
         if(user==null) return RestResponse.error(404,"User not found");
         Cart cart = cartService.getUserCart(user.getId());
         if(cart==null) return RestResponse.error(404,"Cart not found");
-        int version = crRepository.countCheckoutRequestByCartId(cart.getId());
-        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(),version + 1);
+        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(), 1);
         crRepository.save(checkoutRequest);
-        return RestResponse.ok(200,checkoutRequest.getCheckoutId());
+        return RestResponse.ok(201,checkoutRequest.getCheckoutId());
+    }
+    public RestResponse<Object> increaseVersion(String checkoutId){
+        Optional<CheckoutRequest> UUID = crRepository.findCheckoutRequestByCheckoutId(checkoutId);
+        if(UUID.isPresent()) {
+            int updateState = crRepository.increaseCartVersion(checkoutId);
+            if(updateState!=1) return RestResponse.error(404,"can't increase Cart version");
+            return RestResponse.ok(200,updateState);
+        }
+        return RestResponse.error(404,"Request not found");
     }
     public CheckoutRequest getCheckoutRequestByUUID(String uuid){
         return crRepository.findCheckoutRequestByCheckoutId(uuid).orElse(null);

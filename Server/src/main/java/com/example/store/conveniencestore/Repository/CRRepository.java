@@ -12,10 +12,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface CRRepository extends JpaRepository<CheckoutRequest, String> {
-    int countCheckoutRequestByCartId(long cartId);
+    @Query(" SELECT COALESCE(MAX(cr.cartVersion), 0) FROM CheckoutRequest cr WHERE cr.cartId = :cartId")
+    int findMaxCartVersion(
+            @Param("cartId") long cartId
+    );
+
+    @Modifying
+    @Query("UPDATE CheckoutRequest cr SET cr.cartVersion = cr.cartVersion + 1 WHERE cr.checkoutId = :checkoutId")
+    int increaseCartVersion(@Param("checkoutId") String checkoutId);
     CheckoutRequest save(CheckoutRequest checkoutRequest);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<CheckoutRequest> findCheckoutRequestByCheckoutId(String checkoutRequestUUID);
+
     @Modifying
     @Query("DELETE CheckoutRequest cr where cr.cartId = :cartId and cr.orderId IS NULL")
     void deleteAllByCartId(@Param("cartId") long cartId);
