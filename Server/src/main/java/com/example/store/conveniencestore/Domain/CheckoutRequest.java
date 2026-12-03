@@ -19,7 +19,7 @@ import java.util.UUID;
         name = "checkout_requests",
         uniqueConstraints = @UniqueConstraint(
                 name = "uq_checkout_cart_version",
-                columnNames = {"user_id", "cart_id", "cart_version"}
+                columnNames = {"checkoutId","user_id", "cart_id", "cart_version"}
         )
 )
 @Data
