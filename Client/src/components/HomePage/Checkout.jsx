@@ -20,6 +20,7 @@ export default function Checkout() {
   const [ProductName, setProductName] = useState([]);
   const [selectedPromotion, setSelected] = useState(null);
   const [Loading, setLoading] = useState(false);
+  const preCheckoutLock = useRef(false);
   const CHECKOUT_SUBMITTED_KEY = "convenient-store:checkout-submitted";
   // const [Validate, setValidate] = useState();
   const [formData, setFormData] = useState({
@@ -35,7 +36,10 @@ export default function Checkout() {
   });
   const submitLock = useRef(false);
   useEffect(() => {
-    handlePreCheckout();
+    if (!preCheckoutLock.current){
+      preCheckoutLock.current = true;
+       handlePreCheckout();
+    }
     fetchRelativePromo();
   }, [checkoutInfo]);
   useEffect(() => {
@@ -59,8 +63,10 @@ export default function Checkout() {
       window.removeEventListener("pageshow", redirectIfSubmitted);
     };
   }, [navigate, user]);
+ 
   const handlePreCheckout = async () => {
     const checkoutRequest = localStorage.getItem("checkoutId");
+     console.log(checkoutRequest);
     const res = await preCheckout(checkoutRequest);
     console.log(res);
     if (res.status === 201) {

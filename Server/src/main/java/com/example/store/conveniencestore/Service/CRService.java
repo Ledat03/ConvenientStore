@@ -34,7 +34,7 @@ public class CRService {
         Cart cart = cartService.getUserCart(user.getId());
         if(cart==null) return RestResponse.error(404,"Cart not found");
         int cartVersion = crRepository.findMaxCartVersion(user.getCart().getId());
-        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(), cartVersion);
+        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(), cartVersion + 1);
         crRepository.save(checkoutRequest);
         return RestResponse.ok(201,checkoutRequest.getCheckoutId());
     }
