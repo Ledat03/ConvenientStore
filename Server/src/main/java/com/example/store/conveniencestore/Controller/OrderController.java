@@ -96,11 +96,13 @@ public class OrderController {
        String jwt = request.getHeader("Authorization").substring(7);
        Jwt token = securityToken.checkRefreshToken(jwt);
        String email = token.getSubject();
+       RestResponse<Object> restResponse;
        if(checkoutId.isPresent()) {
-           RestResponse<Object> restResponse = crService.increaseVersion(checkoutId.get());
+          restResponse  = crService.increaseVersion(checkoutId.get());
         return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
        }
-        return ResponseEntity.status(HttpStatus.OK).body(crService.createCheckoutRes(email));
+       restResponse = crService.createCheckoutRes(email);
+        return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
     }
     @GetMapping("/view/{id}")
     public ResponseEntity<Object> viewOrderById(@PathVariable("id") long id) {

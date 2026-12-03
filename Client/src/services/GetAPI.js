@@ -126,7 +126,7 @@ const fetchListOrder = async (data) => {
     return await APIsCustomize.get("/order/filter", { params: data, headers: { "Content-Type": "application/json" } });
   }
 };
-const preCheckout = async () => APIsCustomize.post("/order/pre/checkout",{headers: { "Content-Type": "application/json" }})
+const preCheckout = async (checkoutId) => APIsCustomize.post("/order/pre/checkout",{params:checkoutId ? checkoutId : {},headers: { "Content-Type": "application/json" }})
 const getRelatedProducts = async (params) => await APIsCustomize.get("/product/view/related_product", { params: { id: params }, headers: { "Content-Type": "application/json" } });
 const getAllOrder = async () => await APIsCustomize.get("/order/view/management", { headers: { "Content-Type": "application/json" } });
 const getAllImport = async () => await APIsCustomize.get("/import/view", { headers: { "Content-Type": "application/json" } });

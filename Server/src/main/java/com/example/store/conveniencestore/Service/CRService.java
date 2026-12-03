@@ -8,6 +8,7 @@ import com.example.store.conveniencestore.Domain.User;
 import com.example.store.conveniencestore.Repository.CRRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Service;
@@ -26,15 +27,18 @@ public class CRService {
     private final CartService cartService;
     private final CRRepository crRepository;
     private final ObjectMapper objectMapper;
+    @Transactional
     public RestResponse<Object> createCheckoutRes(String email){
         User user = userService.findByEmail(email);
         if(user==null) return RestResponse.error(404,"User not found");
         Cart cart = cartService.getUserCart(user.getId());
         if(cart==null) return RestResponse.error(404,"Cart not found");
-        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(), 1);
+        int cartVersion = crRepository.findMaxCartVersion(user.getCart().getId());
+        CheckoutRequest checkoutRequest = new CheckoutRequest(user.getId(),cart.getId(), cartVersion);
         crRepository.save(checkoutRequest);
         return RestResponse.ok(201,checkoutRequest.getCheckoutId());
     }
+    @Transactional
     public RestResponse<Object> increaseVersion(String checkoutId){
         Optional<CheckoutRequest> UUID = crRepository.findCheckoutRequestByCheckoutId(checkoutId);
         if(UUID.isPresent()) {

@@ -68,14 +68,13 @@ export default function Checkout() {
     }else if(res.status === 200){
       console.log(res.data.responseData);
     }
-  };
-  console.log(sessionStorage.getItem("checkoutId"));
+  }
   const saveCheckout = async () => {
     if (submitLock.current || !checkoutInfo?.length) return;
     submitLock.current = true;
     setLoading(true);
     const order = {
-      checkoutId: sessionStorage.getItem("checkoutId"),
+      checkoutId: localStorage.getItem("checkoutId"),
       receiverName: `${formData.firstName} ${formData.lastName}`.trim(),
       deliveryPhone: formData.phoneNumber,
       receiverAddress: `${formData.address}, ${formData.city}`,
