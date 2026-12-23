@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
+import java.util.Locale;
 
 @Entity
 @Data
@@ -82,7 +83,7 @@ public class User {
     public static User convertUserDTOToUser(UserDTO userDTO, UserService userService, PasswordEncoder passwordEncoder) {
         User user = new User();
         user.setUsername(userDTO.getUsername());
-        user.setEmail(userDTO.getEmail());
+        user.setEmail(userDTO.getEmail().toLowerCase(Locale.ROOT));
         String Hash = passwordEncoder.encode(userDTO.getPasswordHash());
         user.setPasswordHash(Hash);
         user.setFirstName(userDTO.getFirstName());
@@ -91,6 +92,7 @@ public class User {
         user.setPhone(userDTO.getPhone());
         Role role = userService.findByName("user");
         user.setRole(role);
+        user.setVerifiedEmail(true);
         user.setCreatedBy("user");
         user.setCreatedAt(Instant.now());
         user.setUpdatedAt(Instant.now());

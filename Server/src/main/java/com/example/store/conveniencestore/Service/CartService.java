@@ -135,7 +135,7 @@ public class CartService {
 
     public RestResponse<Object> handleViewCart(long userId,String authUser){
         Cart cart = getUserCart(userId);
-        if(cart != null && !authUser.equals(cart.getUser().getEmail())) {
+        if(cart != null && !authUser.equalsIgnoreCase(cart.getUser().getEmail())) {
             return RestResponse.error(403,"authentication didn't match");
         }
         if (cart == null) {
@@ -155,7 +155,7 @@ public class CartService {
     public RestResponse<Object> handleDeleteCart(long cartDetailId,String authUser) {
         CartDetail cartDetail = findCartDetailById(cartDetailId);
         Cart cart = cartRepository.findByDetails(cartDetail);
-        if (cart != null && !authUser.equals(cart.getUser().getEmail())) {
+        if (cart != null && !authUser.equalsIgnoreCase(cart.getUser().getEmail())) {
             return RestResponse.error(403,"authentication didn't match");
         }
         if (cartDetail == null) {

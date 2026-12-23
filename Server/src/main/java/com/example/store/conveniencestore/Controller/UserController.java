@@ -40,7 +40,7 @@ public class UserController {
         User user = userService.findById(id);
         String subject = jwt.getSubject();
         if(subject != null) {
-            if(!user.getEmail().equals(subject)) {
+            if(!user.getEmail().equalsIgnoreCase(subject)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
         }
@@ -51,7 +51,7 @@ public class UserController {
     public ResponseEntity<Object> updateUserProfile(@Valid @RequestBody UserDTO userDTO,@AuthenticationPrincipal Jwt jwt) {
         User user = userService.findById(userDTO.getId());
         String subject = jwt.getSubject();
-        if(subject != null && !user.getEmail().equals(subject)) {
+        if(subject != null && !user.getEmail().equalsIgnoreCase(subject)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         Role role =  userService.findByName("user");

@@ -65,7 +65,7 @@ public class OrderController {
     public ResponseEntity<Object> RePayOrder(@RequestParam("id") long id, HttpServletRequest request,@AuthenticationPrincipal Jwt jwt) throws UnsupportedEncodingException {
             Order rePayOrder = orderService.findbyOrderId(id);
             String subject = jwt.getSubject();
-            if (subject != null && !subject.equals(rePayOrder.getUser().getEmail())) {
+            if (subject != null && !subject.equalsIgnoreCase(rePayOrder.getUser().getEmail())) {
                 RestResponse<String> result = RestResponse.error(403,"authentication didn't match");
                 return new ResponseEntity<>(result, HttpStatusCode.valueOf(result.getStatusCode()));
             }
@@ -76,7 +76,7 @@ public class OrderController {
     public ResponseEntity<Object> CancelOrder(@RequestParam("id") long id ,@AuthenticationPrincipal Jwt jwt) throws UnsupportedEncodingException {
         Order order = orderService.findbyOrderId(id);
         String subject = jwt.getSubject();
-        if (subject != null && !subject.equals(order.getUser().getEmail())) {
+        if (subject != null && !subject.equalsIgnoreCase(order.getUser().getEmail())) {
             RestResponse<String> result = RestResponse.error(403,"authentication didn't match");
             return new ResponseEntity<>(result, HttpStatusCode.valueOf(result.getStatusCode()));
         }

@@ -173,7 +173,7 @@ public class OrderService {
     public RestResponse<Object> findOrdersByUserId(long userId,String principal) {
         List<Order> orders = findAllByUserId(userId);
         User user = userService.findById(userId);
-        if(!user.getEmail().equals(principal)) {
+        if(!user.getEmail().equalsIgnoreCase(principal)) {
             return RestResponse.error(404,"Authentication didn't match");
         }
         List<ResOrderDTO> orderDTOList = orders.stream().map(ResOrderDTO::new).toList();
@@ -186,7 +186,7 @@ public class OrderService {
             String buyerEmail,
             HttpServletRequest request
     ) throws UnsupportedEncodingException, MessagingException {
-        User user = userService.findByEmail(buyerEmail);
+        User user = userService.findByEmail(buyerEmail.toLowerCase(Locale.ROOT));
         if (user == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Account isn't exist !."
