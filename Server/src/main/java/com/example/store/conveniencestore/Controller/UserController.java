@@ -5,13 +5,17 @@ import com.example.store.conveniencestore.DTO.UserDTO;
 import com.example.store.conveniencestore.Domain.RestResponse;
 import com.example.store.conveniencestore.Domain.Role;
 import com.example.store.conveniencestore.Domain.User;
+import com.nimbusds.jwt.JWT;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,14 +36,24 @@ public class UserController {
         return ResponseEntity.ok().body(userService.handleListUser());
     }
     @GetMapping("/view")
-    public ResponseEntity<Object> getUser(@RequestParam("id") Long id) {
+    public ResponseEntity<Object> getUser(@RequestParam("id") Long id , @AuthenticationPrincipal Jwt jwt) {
         User user = userService.findById(id);
+        String subject = jwt.getSubject();
+        if(subject != null) {
+            if(!user.getEmail().equals(subject)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
         UserDTO userDTO = new UserDTO(user);
         return ResponseEntity.ok().body(userDTO);
     }
     @PutMapping("/update")
-    public ResponseEntity<Object> updateUserProfile(@Valid @RequestBody UserDTO userDTO) {
-        User user = userService.findById(userDTO.getId());  
+    public ResponseEntity<Object> updateUserProfile(@Valid @RequestBody UserDTO userDTO,@AuthenticationPrincipal Jwt jwt) {
+        User user = userService.findById(userDTO.getId());
+        String subject = jwt.getSubject();
+        if(subject != null && !user.getEmail().equals(subject)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         Role role =  userService.findByName("user");
         if(user != null) {
             user.setFirstName(userDTO.getFirstName());
@@ -86,14 +100,6 @@ public class UserController {
             }
         }
         return ResponseEntity.notFound().build();
-    }
-    @PutMapping("/re-password")
-    public ResponseEntity<Object> changePassword(@RequestParam(name = "password") String password, @RequestParam(name = "email") String email) {
-        User user = userService.findByEmail(email);
-        String hash = passwordEncoder.encode(password);
-        user.setPasswordHash(hash);
-        userService.save(user);
-        return ResponseEntity.ok().body("Password has been changed !");
     }
     @PostMapping("/create")
     public ResponseEntity<RestResponse<Object>> createUser(@Valid @RequestBody UserDTO user) {

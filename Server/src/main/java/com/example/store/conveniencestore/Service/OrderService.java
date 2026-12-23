@@ -4,6 +4,7 @@ import com.example.store.conveniencestore.DTO.OrderDTO;
 import com.example.store.conveniencestore.DTO.OrderItemDTO;
 import com.example.store.conveniencestore.DTO.PaymentDTO;
 import com.example.store.conveniencestore.DTO.Response.ResDeliveryDTO;
+import com.example.store.conveniencestore.DTO.Response.ResOrderDTO;
 import com.example.store.conveniencestore.Domain.*;
 import com.example.store.conveniencestore.EnumType.DeliveryStatus;
 import com.example.store.conveniencestore.EnumType.PaymentMethod;
@@ -167,6 +168,16 @@ public class OrderService {
         payment.setPaymentStatus(TransactionStatus.PENDING);
         payment.setTransactionId(Config.getRandomNumber(8));
         return savePayment(payment);
+    }
+
+    public RestResponse<Object> findOrdersByUserId(long userId,String principal) {
+        List<Order> orders = findAllByUserId(userId);
+        User user = userService.findById(userId);
+        if(!user.getEmail().equals(principal)) {
+            return RestResponse.error(404,"Authentication didn't match");
+        }
+        List<ResOrderDTO> orderDTOList = orders.stream().map(ResOrderDTO::new).toList();
+        return RestResponse.ok(200,orderDTOList);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)

@@ -1,64 +1,107 @@
 import axios from "axios";
-import { fetchLogOut } from "../services/AuthAPI";
-const APIsCustomize = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_API,
+
+const config = {
+  baseURL: import.meta.env.VITE_BACKEND_URL,
   withCredentials: true,
-});
-APIsCustomize.interceptors.request.use(
+};
+
+const APIsCustomize = axios.create(config);
+const AuthAPI = axios.create(config);
+let refreshPromise = null;
+AuthAPI.interceptors.request.use(
   (config) => {
-    const getToken = localStorage.getItem("accessToken");
-    if (getToken && !config.url.includes("api/check")) {
-      config.headers["Authorization"] = `Bearer ${getToken}`;
+    const accessToken = localStorage.getItem("accessToken");
+
+    if (accessToken) {
+      config.headers["Authorization"] = `Bearer ${accessToken}`;
+    } else {
+      delete config.headers["Authorization"];
     }
+
+    config._sentAccessToken = accessToken;
+
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  },
+  (error) => Promise.reject(error),
 );
 
 APIsCustomize.interceptors.response.use(
-  (res) => {
-    console.log("Response success:", res);
-    return res;
-  },
-  async (error) => {
-    console.log(error.response)
-    let user = localStorage.getItem("user");
-    if (user == null) {
-      return Promise.reject(error);
-    }
-    console.log("Error occurred:", error.response.data);
-    if (error.response.status === 401) {
-      console.log(error.config.url);
-      if (!error.config.url?.includes("refresh") && !error.config._retry) {
-        error.config._retry = true;
-        try {
-          const response = await APIsCustomize.post("api/check/auth/refresh");
-          console.log("1", response.status);
-          if (response.status === 200) {
-            localStorage.setItem("accessToken", response.data.accessToken);
-            return APIsCustomize.request(error.config);
-          }
-        } catch (refreshError) {
-          return Promise.reject(refreshError);
-        }
+  (response) => response,
+  (error) => Promise.reject(error),
+);
+const refreshAccessToken = () => {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+  const currentUser = localStorage.getItem("user");
+  const oldAccessToken = localStorage.getItem("accessToken");
+  const isSameSession = () =>
+    localStorage.getItem("user") === currentUser &&
+    localStorage.getItem("accessToken") === oldAccessToken;
+  refreshPromise = APIsCustomize.post("api/check/auth/refresh")
+    .then((response) => {
+      const newAccessToken = response.data?.accessToken;
+      if (!newAccessToken) {
+        throw new Error("Access Token is missing");
       }
-      return Promise.reject(error);
-    }
-    if (error.response.status === 403) {
-      try {
-        await fetchLogOut(user?.id);
+      if (!isSameSession()) {
+        throw new Error("Session has changed");
+      }
+      localStorage.setItem("accessToken", newAccessToken);
+      return newAccessToken;
+    })
+    .catch((refreshError) => {
+      const status = refreshError.response?.status;
+      const invalidSession =
+        status === 401 ||
+        (status === 403 && refreshError.response?.data === "Unauthenticated");
+      if (invalidSession && isSameSession()) {
         localStorage.removeItem("accessToken");
         localStorage.removeItem("user");
         window.location.href = "/authenticate";
-      } catch (refreshError) {
-        console.error("Refresh token failed:", refreshError);
-        return Promise.reject(refreshError);
       }
+      return Promise.reject(refreshError);
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+
+  return refreshPromise;
+};
+
+AuthAPI.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error.response?.status;
+    const originalRequest = error.config;
+    if (status !== 401 || !originalRequest) {
+      return Promise.reject(error);
     }
-    return error;
+    const user = localStorage.getItem("user");
+    if (!user || originalRequest._retry) {
+      return Promise.reject(error);
+    }
+    originalRequest._retry = true;
+    const currentAccessToken = localStorage.getItem("accessToken");
+    if (
+      currentAccessToken &&
+      currentAccessToken !== originalRequest._sentAccessToken
+    ) {
+      return AuthAPI.request(originalRequest);
+    }
+    try {
+      const newAccessToken = await refreshAccessToken();
+      if (
+        localStorage.getItem("user") !== user ||
+        localStorage.getItem("accessToken") !== newAccessToken
+      ) {
+        return Promise.reject(new Error("Session has changed"));
+      }
+    } catch (refreshError) {
+      return Promise.reject(refreshError);
+    }
+    return AuthAPI.request(originalRequest);
   },
 );
 
-export default APIsCustomize;
+export { APIsCustomize, AuthAPI };

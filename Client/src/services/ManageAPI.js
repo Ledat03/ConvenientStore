@@ -1,5 +1,8 @@
-import APIsCustomize from "../utils/APIsCustomize";
+import { AuthAPI } from "../utils/APIsCustomize";
 
-const NumberOfUsers = async () => await APIsCustomize.get("/user/count_user");
-const NumberOfProducts = async () => await APIsCustomize.get("/product/count_product");
+const NumberOfUsers = async () => await AuthAPI.get("/user/count_user");
+
+const NumberOfProducts = async () =>
+  await AuthAPI.get("/product/count_product");
+
 export { NumberOfUsers, NumberOfProducts };

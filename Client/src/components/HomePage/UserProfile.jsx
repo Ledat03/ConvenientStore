@@ -33,8 +33,8 @@ const UserProfile = () => {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const getListOrder = async () => {
-    const res = await fetchListOrderById(Number(user.id));
-    setOrder(res.data);
+    const res = await fetchListOrderById(Number(user.id)); 
+    setOrder(res.data.responseData);
   };
   useEffect(() => {
     fetchUserInfo(user.id);
@@ -175,7 +175,7 @@ const UserProfile = () => {
       0,
     ) || 0;
   const confirmCancel = async (id) => {
-    const res = await cancelOrder(id);
+    await cancelOrder(id);
     toast.success("Hủy đơn hàng thành công !");
     getListOrder();
     setActive(false);

@@ -18,6 +18,10 @@ const HomeHeader = () => {
     const res = await handleCategories();
     if (res) setCategory(res.data);
   };
+  const handleSearch = (e) => {
+    if (e.key === "Enter")
+      navigate(`/products?search=${Search}`, { name: Search });
+  };
   const user = JSON.parse(localStorage.getItem("user"));
   const CustomToggle = React.forwardRef(({ children, onClick }, ref) => {
     return (
@@ -54,7 +58,8 @@ const HomeHeader = () => {
                     </Dropdown.Toggle>
                     <Dropdown.Menu
                       renderOnMount
-                      className="header__dropdown-Menu">
+                      className="header__dropdown-Menu"
+                    >
                       {Category.map((cate, idx) => (
                         <Dropdown
                           drop="end"
@@ -67,8 +72,17 @@ const HomeHeader = () => {
                           }}
                           onMouseLeave={() => setIdx(null)}
                         >
-                          <Dropdown.Toggle variant="link" className="custom-nested-dropdown-toggle dropdown-item" id={`dropdown-nested-${cate.categoryId}`}>
-                            <a className="header__category-link" href={`/products?category=${cate.categoryName}`}>{cate.categoryName}</a>
+                          <Dropdown.Toggle
+                            variant="link"
+                            className="custom-nested-dropdown-toggle dropdown-item"
+                            id={`dropdown-nested-${cate.categoryId}`}
+                          >
+                            <a
+                              className="header__category-link"
+                              href={`/products?category=${cate.categoryName}`}
+                            >
+                              {cate.categoryName}
+                            </a>
 
                             <FaCaretRight style={{ marginLeft: "auto" }} />
                           </Dropdown.Toggle>
@@ -98,6 +112,9 @@ const HomeHeader = () => {
                   </Dropdown>
                 </div>
                 <input
+                  onKeyUp={(e) => {
+                    handleSearch(e);
+                  }}
                   type="text"
                   placeholder="Nhập tên sản phẩm..."
                   className="header__search-input"
@@ -105,8 +122,16 @@ const HomeHeader = () => {
                     setSearch(e.target.value);
                   }}
                 />
-                <a href={`/products?search=${Search}`} className="header__search-btn">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <a
+                  href={`/products?search=${Search}`}
+                  className="header__search-btn"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
                     <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
                   </svg>
                 </a>
@@ -130,7 +155,13 @@ const HomeHeader = () => {
                     <span>{user.name}</span>
                   </Dropdown.Toggle>
                   <Dropdown.Menu className="dropdown-animate">
-                    <Dropdown.Item onClick={() => navigate("/userprofile", { state: { User: user } })}>Thông tin cá nhân</Dropdown.Item>
+                    <Dropdown.Item
+                      onClick={() =>
+                        navigate("/userprofile", { state: { User: user } })
+                      }
+                    >
+                      Thông tin cá nhân
+                    </Dropdown.Item>
                     <Dropdown.Item
                       onClick={async () => {
                         await fetchLogOut(user.id);

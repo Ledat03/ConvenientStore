@@ -89,7 +89,7 @@ public class User {
         user.setLastName(userDTO.getLastName());
         user.setAddress(userDTO.getAddress());
         user.setPhone(userDTO.getPhone());
-        Role role = userService.findByName(userDTO.getRole());
+        Role role = userService.findByName("user");
         user.setRole(role);
         user.setCreatedBy("user");
         user.setCreatedAt(Instant.now());

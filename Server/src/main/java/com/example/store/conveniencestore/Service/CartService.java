@@ -23,7 +23,11 @@ public class CartService {
     private final ProductRepository productRepository;
 
     @Transactional
-    public RestResponse<String> AddNewProductToCart(long userId, long productId, long variantId, int quantity) throws CardException {
+    public RestResponse<String> AddNewProductToCart(long userId, long productId, long variantId, int quantity,String AuthUser) throws CardException {
+        User user = userRepository.findById(userId);
+        if(user != null && !user.getEmail().equals(AuthUser)) {
+            return RestResponse.error(403,"Authentication didn't match");
+        }
         ProductVariant productVariant = variantRepository.findByVariantId(variantId);
         if (productVariant.getStock() < quantity) {
             throw new CardException("Mặt hàng này tạm thời đã hết !");
@@ -129,8 +133,11 @@ public class CartService {
         return cartDetailRepository.findById(CartDetailId);
     }
 
-    public RestResponse<Object> handleViewCart(long userId){
+    public RestResponse<Object> handleViewCart(long userId,String authUser){
         Cart cart = getUserCart(userId);
+        if(cart != null && !authUser.equals(cart.getUser().getEmail())) {
+            return RestResponse.error(403,"authentication didn't match");
+        }
         if (cart == null) {
             Cart newCart = getOrCreateUserCart(userId);
             CartDTO cartDTO = new CartDTO();
@@ -145,8 +152,12 @@ public class CartService {
         return RestResponse.ok(200,cartDTO);
     }
     @Transactional
-    public RestResponse<Object> handleDeleteCard(long cartDetailId) {
+    public RestResponse<Object> handleDeleteCart(long cartDetailId,String authUser) {
         CartDetail cartDetail = findCartDetailById(cartDetailId);
+        Cart cart = cartRepository.findByDetails(cartDetail);
+        if (cart != null && !authUser.equals(cart.getUser().getEmail())) {
+            return RestResponse.error(403,"authentication didn't match");
+        }
         if (cartDetail == null) {
             return RestResponse.error(400,"Cart detail id not found !");
         }

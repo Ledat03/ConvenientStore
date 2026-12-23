@@ -98,7 +98,6 @@ public class SecurityConfig {
         http
                 .securityMatcher(
                         "/",
-                        "/user/view-user",
                         "/api/check/**",
                         "/product/view/**",
                         "/variant/view/**",
@@ -110,12 +109,10 @@ public class SecurityConfig {
                         "/promotion/view",
                         "/api/check/logout/**",
                         "/order/vnpay_jsp/vnpay_return",
-                        "/user/re-password",
                         "/api/check/login",
                         "/api/check/signup",
                         "/api/chatbot/message",
-                        "/product/all_products",
-                        "/order/pre/checkout"
+                        "/product/all_products"
                 )
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
@@ -145,6 +142,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/user/view/admin", "/user/filter").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/user/delete/**").hasRole("ADMIN")
                         .requestMatchers(
+                                "/variant/add",
+                                "/variant/update",
+                                "/variant/delete/**",
                                 "/order/delete",
                                 "/order/filter",
                                 "/order/view/management",
@@ -154,10 +154,10 @@ public class SecurityConfig {
                                 "/brand/**",
                                 "/product/add",
                                 "/product/update",
-                                "product/delete/**",
-                                "promotion/add",
-                                "promotion/update",
-                                "promotion/delete").hasAnyRole("ADMIN","EMPLOYEE")
+                                "/product/delete/**",
+                                "/promotion/add",
+                                "/promotion/update",
+                                "/promotion/delete").hasAnyRole("ADMIN","EMPLOYEE")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))

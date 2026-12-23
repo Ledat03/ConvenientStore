@@ -48,6 +48,7 @@ public class SecurityToken {
                 .subject(userLogin.getUsername())
                 .claim("user", userLogin.getUsername())
                 .claim("role", userLogin.getRole())
+                .claim("type","access")
                 .build();
 
         JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).type("JWT").build();
@@ -65,6 +66,7 @@ public class SecurityToken {
                 .claim("username",userDTO.getUsername())
                 .claim("name",userDTO.getName())
                 .claim("role",userDTO.getRole())
+                .claim("type","refresh")
                 .build();
 
         JwsHeader jwsHeader = JwsHeader.with(JWT_ALGORITHM).type("JWT").build();
@@ -75,7 +77,6 @@ public class SecurityToken {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(getSecretKey())
                 .macAlgorithm(JWT_ALGORITHM).build();
         try {
-            System.out.println("Refresh Token: " + refreshToken);
              return decoder.decode(refreshToken);
 
         } catch (Exception e) {

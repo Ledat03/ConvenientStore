@@ -1,11 +1,59 @@
-import APIsCustomize from "../utils/APIsCustomize";
-const AddToCart = async (info) => await APIsCustomize.post("cart/add", info, { headers: { "Content-Type": "application/json" } });
-const getUserProfile = async (id) => await APIsCustomize.get("user/view", { params: { id }, headers: { "Content-Type": "application/json" } });
-const updateInfo = async (user) => await APIsCustomize.put("user/update", user, { headers: { "Content-Type": "application/json" } });
-const handleChangePassword = async (changePassword) => await APIsCustomize.put("user/change-password", changePassword, { headers: { "Content-Type": "application/json" } });
-const ViewCart = async (userId) => await APIsCustomize.get("cart/view", { params: { userId }, headers: { "Content-Type": "application/json" } });
-const DeleteCartDetail = async (cartDetailId) => APIsCustomize.delete("cart/delete", { params: { cartDetailId }, headers: { "Content-Type": "application/json" } });
-const getMainPage = async () => APIsCustomize.get("/", { headers: { "Content-Type": "application/json" } });
-const addCheckout = async (order) => APIsCustomize.post("/order/add", order, { headers: { "Content-Type": "application/json" } });
-const cancelOrder = async (id) => await APIsCustomize.post(`order/cancel?id=${id}`);
-export { AddToCart, ViewCart, DeleteCartDetail, getMainPage, addCheckout, getUserProfile, updateInfo, handleChangePassword, cancelOrder };
+import { APIsCustomize, AuthAPI } from "../utils/APIsCustomize";
+
+const AddToCart = async (info) =>
+  await AuthAPI.post("cart/add", info, {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const getUserProfile = async (id) =>
+  await AuthAPI.get("user/view", {
+    params: { id },
+    headers: { "Content-Type": "application/json" },
+  });
+
+const updateInfo = async (user) =>
+  await AuthAPI.put("user/update", user, {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const handleChangePassword = async (changePassword) =>
+  await AuthAPI.put("user/change-password", changePassword, {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const ViewCart = async (userId) =>
+  await AuthAPI.get("cart/view", {
+    params: { userId },
+    headers: { "Content-Type": "application/json" },
+  });
+
+const DeleteCartDetail = async (cartDetailId) =>
+  AuthAPI.delete("cart/delete", {
+    params: { cartDetailId },
+    headers: { "Content-Type": "application/json" },
+  });
+
+
+const getMainPage = async () =>
+  APIsCustomize.get("/", {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const addCheckout = async (order) =>
+  AuthAPI.post("/order/add", order, {
+    headers: { "Content-Type": "application/json" },
+  });
+
+const cancelOrder = async (id) => await AuthAPI.post(`order/cancel?id=${id}`);
+
+export {
+  AddToCart,
+  ViewCart,
+  DeleteCartDetail,
+  getMainPage,
+  addCheckout,
+  getUserProfile,
+  updateInfo,
+  handleChangePassword,
+  cancelOrder,
+};

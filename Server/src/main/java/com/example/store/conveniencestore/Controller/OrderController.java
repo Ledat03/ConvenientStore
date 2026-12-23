@@ -7,6 +7,7 @@ import com.example.store.conveniencestore.EnumType.DeliveryStatus;
 import com.example.store.conveniencestore.Util.SecurityToken;
 import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
@@ -61,14 +62,24 @@ public class OrderController {
                 ));
     }
     @PostMapping("/Re_Pay")
-    public ResponseEntity<Object> RePayOrder(@RequestParam("id") long id, HttpServletRequest request) throws UnsupportedEncodingException {
+    public ResponseEntity<Object> RePayOrder(@RequestParam("id") long id, HttpServletRequest request,@AuthenticationPrincipal Jwt jwt) throws UnsupportedEncodingException {
             Order rePayOrder = orderService.findbyOrderId(id);
+            String subject = jwt.getSubject();
+            if (subject != null && !subject.equals(rePayOrder.getUser().getEmail())) {
+                RestResponse<String> result = RestResponse.error(403,"authentication didn't match");
+                return new ResponseEntity<>(result, HttpStatusCode.valueOf(result.getStatusCode()));
+            }
             String PaymentURL = vnPayService.createPaymentURL(request, rePayOrder.getPayment(),rePayOrder.getDelivery(),rePayOrder.getUser());
             return ResponseEntity.ok(PaymentURL);
     }
     @PostMapping("/cancel")
-    public ResponseEntity<Object> CancelOrder(@RequestParam("id") long id) {
+    public ResponseEntity<Object> CancelOrder(@RequestParam("id") long id ,@AuthenticationPrincipal Jwt jwt) throws UnsupportedEncodingException {
         Order order = orderService.findbyOrderId(id);
+        String subject = jwt.getSubject();
+        if (subject != null && !subject.equals(order.getUser().getEmail())) {
+            RestResponse<String> result = RestResponse.error(403,"authentication didn't match");
+            return new ResponseEntity<>(result, HttpStatusCode.valueOf(result.getStatusCode()));
+        }
         if (order != null) {
             if( order.getDelivery().getDelivery_status().equals(DeliveryStatus.CANCELLED)){
                 return ResponseEntity.ok("Order cancelled");
@@ -105,10 +116,9 @@ public class OrderController {
         return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
     }
     @GetMapping("/view/{id}")
-    public ResponseEntity<Object> viewOrderById(@PathVariable("id") long id) {
-        List<Order> orders = orderService.findAllByUserId(id);
-        List<ResOrderDTO> resOrderDTOs = orders.stream().map(ResOrderDTO::new).toList();
-        return ResponseEntity.ok(resOrderDTOs);
+    public ResponseEntity<Object> viewOrderById(@PathVariable("id") long id,@AuthenticationPrincipal Jwt jwt) throws UnsupportedEncodingException {
+       RestResponse<Object> restResponse = orderService.findOrdersByUserId(id,jwt.getSubject());
+        return new ResponseEntity<>(restResponse, HttpStatus.valueOf(restResponse.getStatusCode()));
     }
     @PutMapping("/update/delivery")
     public ResponseEntity<Object> updateDelivery(@RequestBody ResDeliveryDTO resDeliveryDTO) {
