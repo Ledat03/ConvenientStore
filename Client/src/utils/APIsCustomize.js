@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const config = {
-  baseURL: import.meta.env.VITE_BACKEND_URL,
+  baseURL: import.meta.env.VITE_BACKEND_API,
   withCredentials: true,
 };
 
