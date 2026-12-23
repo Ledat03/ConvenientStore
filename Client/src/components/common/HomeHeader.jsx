@@ -60,54 +60,59 @@ const HomeHeader = () => {
                       renderOnMount
                       className="header__dropdown-Menu"
                     >
-                      {Category.map((cate, idx) => (
-                        <Dropdown
-                          drop="end"
-                          as={ButtonGroup}
-                          key={idx}
-                          show={openIdx === idx}
-                          className="w-100"
-                          onMouseEnter={() => {
-                            setIdx(idx);
-                          }}
-                          onMouseLeave={() => setIdx(null)}
-                        >
-                          <Dropdown.Toggle
-                            variant="link"
-                            className="custom-nested-dropdown-toggle dropdown-item"
-                            id={`dropdown-nested-${cate.categoryId}`}
+                      {(Array.isArray(Category) ? Category : []).map(
+                        (cate, idx) => (
+                          <Dropdown
+                            drop="end"
+                            as={ButtonGroup}
+                            key={idx}
+                            show={openIdx === idx}
+                            className="w-100"
+                            onMouseEnter={() => {
+                              setIdx(idx);
+                            }}
+                            onMouseLeave={() => setIdx(null)}
                           >
-                            <a
-                              className="header__category-link"
-                              href={`/products?category=${cate.categoryName}`}
+                            <Dropdown.Toggle
+                              variant="link"
+                              className="custom-nested-dropdown-toggle dropdown-item"
+                              id={`dropdown-nested-${cate.categoryId}`}
                             >
-                              {cate.categoryName}
-                            </a>
-
-                            <FaCaretRight style={{ marginLeft: "auto" }} />
-                          </Dropdown.Toggle>
-                          <div
-                            role="menu"
-                            aria-hidden={openIdx !== idx}
-                            className={`header__dropdown-Submenu ${openIdx === idx ? "show" : ""}`}
-                          >
-                            {cate.subCategories.map((item) => (
-                              <div
-                                key={item.id}
-                                className="header__dropdown-Submenu__item"
+                              <a
+                                className="header__category-link"
+                                href={`/products?category=${cate.categoryName}`}
                               >
-                                <a
-                                  role="menuitem"
-                                  className="header__subcategory-link"
-                                  href={`/products?sub-category=${item.subCategoryName}`}
+                                {cate.categoryName}
+                              </a>
+
+                              <FaCaretRight style={{ marginLeft: "auto" }} />
+                            </Dropdown.Toggle>
+                            <div
+                              role="menu"
+                              aria-hidden={openIdx !== idx}
+                              className={`header__dropdown-Submenu ${openIdx === idx ? "show" : ""}`}
+                            >
+                              {(Array.isArray(Category)
+                                ? cate.subCategories
+                                : []
+                              ).map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="header__dropdown-Submenu__item"
                                 >
-                                  {item.subCategoryName}
-                                </a>
-                              </div>
-                            ))}
-                          </div>
-                        </Dropdown>
-                      ))}
+                                  <a
+                                    role="menuitem"
+                                    className="header__subcategory-link"
+                                    href={`/products?sub-category=${item.subCategoryName}`}
+                                  >
+                                    {item.subCategoryName}
+                                  </a>
+                                </div>
+                              ))}
+                            </div>
+                          </Dropdown>
+                        ),
+                      )}
                     </Dropdown.Menu>
                   </Dropdown>
                 </div>
