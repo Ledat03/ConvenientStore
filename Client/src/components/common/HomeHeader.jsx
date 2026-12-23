@@ -15,8 +15,13 @@ const HomeHeader = () => {
     fetchCategory();
   }, []);
   const fetchCategory = async () => {
-    const res = await handleCategories();
-    if (res) setCategory(res.data);
+    try {
+      const res = await handleCategories();
+      setCategory(Array.isArray(res?.data) ? res.data : []);
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+      setCategory([]);
+    }
   };
   const handleSearch = (e) => {
     if (e.key === "Enter")
