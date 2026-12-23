@@ -25,7 +25,7 @@ public class CartService {
     @Transactional
     public RestResponse<String> AddNewProductToCart(long userId, long productId, long variantId, int quantity,String AuthUser) throws CardException {
         User user = userRepository.findById(userId);
-        if(user != null && !user.getEmail().equals(AuthUser)) {
+        if(user != null && !user.getEmail().equalsIgnoreCase(AuthUser)) {
             return RestResponse.error(403,"Authentication didn't match");
         }
         ProductVariant productVariant = variantRepository.findByVariantId(variantId);
